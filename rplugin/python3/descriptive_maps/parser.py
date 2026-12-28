@@ -12,6 +12,10 @@ PARSE_REGEX += r'(\@?)'  # Check for buffer local
 PARSE_REGEX += r'\s*'    # Elmiinate white space
 PARSE_REGEX += r'(.*)'   # Get the rhs atom
 
+PARSE_RE = re.compile(PARSE_REGEX)
+SOURCE_FILE_RE = re.compile(r'(\s*Last set from )(.*)')
+COMMENT_RE = re.compile(r'^\s*"\s*(.*)')
+
 
 class AtomEnum(enum.IntEnum):
     MODE = 1
@@ -94,7 +98,7 @@ class ParsedLine:
 
     def __init__(self, line, source_file_line=''):
         self.line = line
-        self.match = re.match(PARSE_REGEX, line)
+        self.match = PARSE_RE.match(line)
 
         self.mode = self.match.group(AtomEnum.MODE)
         self.lhs = self.match.group(AtomEnum.LHS)
@@ -107,6 +111,8 @@ class ParsedLine:
         # Have to figure out how to get the source file here
         self._source_file_line = source_file_line
         self.requires_update = False
+        self._source_dirty = True
+        self._comments_dirty = True
 
     def bool_group(self, match):
         return match != ""
@@ -114,6 +120,8 @@ class ParsedLine:
     def add_source_file_line(self, line):
         self._source_file_line = line
         self.requires_update = True
+        self._source_dirty = True
+        self._comments_dirty = True
 
     @property
     def source_file(self) -> str:
@@ -122,21 +130,24 @@ class ParsedLine:
           return matchlist(a:line, '\(\s*Last set from \)\(.*\)')[2]
         endfunction
         """
-        if hasattr(self, '_source_file') and not self.requires_update:
+        if hasattr(self, '_source_file') and not self._source_dirty:
             return self._source_file
 
         if not hasattr(self, '_source_file_line') \
                 or self._source_file_line == '':
             return ''
 
-        match = re.match(r'(\s*Last set from )(.*)', self._source_file_line)
+        match = SOURCE_FILE_RE.match(self._source_file_line)
 
         self._source_file = match.group(2)
-        return match.group(2)
+        self._source_dirty = False
+        if not self._comments_dirty:
+            self.requires_update = False
+        return self._source_file
 
     @property
     def comments(self) -> list:
-        if hasattr(self, '_comments') and not self.requires_update:
+        if hasattr(self, '_comments') and not self._comments_dirty:
             return self._comments
 
         if not os.path.isfile(self.source_file):
@@ -157,21 +168,25 @@ class ParsedLine:
                         complete_break = True
                         break
 
-                    match = re.search('^\s*"\s*(.*)', lines[index - 1])
+                    match = COMMENT_RE.search(lines[index - 1])
 
                     if match is None:
                         complete_break = True
                         break
 
-                    comments.insert(0, match.group(1))
+                    comments.append(match.group(1))
                     index -= 1
 
             # Just be done if we found what we wanted
             if complete_break:
                 break
 
+        comments.reverse()
         # Cache the result, so we never need to open the file again
         self._comments = comments
+        self._comments_dirty = False
+        if not self._source_dirty:
+            self.requires_update = False
         return comments
 
     def __str__(self):
