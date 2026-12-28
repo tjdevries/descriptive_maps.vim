@@ -56,6 +56,7 @@ class Descriptor(Prompt):
             self.rhs_mapping_length, self.rhs_mapping_length,
         )
 
+        displayed_keys = applicable_keys[:100]
         results = [
             result_string.format(
                 mode=current_mode,
@@ -63,12 +64,10 @@ class Descriptor(Prompt):
                 rhs=candidate.rhs,
                 comment=self._format_comment(candidate),
             )
-            # TODO: Limit here instead of below in the assign content?
-            # This could make things faster
-            for candidate in applicable_keys
+            for candidate in displayed_keys
         ]
 
-        assign_content(self.nvim, results[:100])
+        assign_content(self.nvim, results)
 
         src = self.nvim.new_highlight_source()
         buf = self.nvim.current.buffer
