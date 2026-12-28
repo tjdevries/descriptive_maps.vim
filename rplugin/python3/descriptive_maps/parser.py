@@ -54,7 +54,8 @@ def parse(map_list, mode='n') -> list:
             parsed_list.append(ParsedLine(line))
 
         elif re.match(r'\s*Last set from', line):
-            parsed_list[-1].add_source_file_line(line)
+            if parsed_list:
+                parsed_list[-1].add_source_file_line(line)
 
     return parsed_list
 
@@ -153,7 +154,7 @@ class ParsedLine:
             # like a leader transformation and such.
             if self.rhs in line:
                 while True:
-                    if index < 0:
+                    if index <= 0:
                         complete_break = True
                         break
 

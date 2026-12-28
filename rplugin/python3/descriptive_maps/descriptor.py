@@ -10,7 +10,8 @@ from .util import assign_content, open_preview
 
 
 def option_filter(options, text, config=FilterCase.default):
-    if FilterCase.ignorecase:
+    filter_case = config.filter_case if hasattr(config, 'filter_case') else config
+    if filter_case == FilterCase.ignorecase:
         return [
             o for o in options
             if o.lhs.lower().startswith(text.lower())
